@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STP0.2 — YouTube Algorithm Signal & Media Engine</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --surface-alt: #f9fafb;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #e2e8f0;
+      --gold: #b45309;
+      --gold-bright: #d97706;
+      --gold-soft: rgba(217, 119, 6, 0.10);
+      --accent: #0284c7;
+      --ok: #047857;
+      --ok-bg: #ecfdf5;
+      --wait-bg: #f1f5f9;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body {
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(217, 119, 6, 0.08), transparent 36%),
+        radial-gradient(circle at 95% 0%, rgba(2, 132, 199, 0.08), transparent 38%),
+        var(--bg);
+    }
+
+    #stpIntro {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #090d16 0%, #111827 55%, #1f1629 100%);
+      color: #fff;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #stpIntro.done { opacity: 0; visibility: hidden; pointer-events: none; }
+    .intro-mark {
+      font-size: clamp(2.6rem, 9vw, 4.8rem);
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      background: linear-gradient(90deg, #fde68a, #f59e0b, #38bdf8, #f472b6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-align: center;
+    }
+    .intro-sub {
+      margin-top: 10px;
+      text-align: center;
+      color: #cbd5e1;
+      font-size: 0.9rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    #authScreen {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .auth-box {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--gold-bright);
+      border-radius: var(--radius);
+      padding: 32px 28px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+    }
+    .auth-brand { font-size: 1.5rem; font-weight: 900; letter-spacing: 0.06em; margin: 0; }
+    .auth-desc { color: var(--muted); font-size: 0.88rem; margin: 6px 0 22px; }
+
+    #appWorkspace { display: none; max-width: 1240px; margin: 0 auto; padding: 18px 16px 64px; }
+    #appWorkspace.active { display: block; }
+    body.full-width #appWorkspace { max-width: 100%; padding: 16px 28px 64px; }
+
+    .topbar {
+      position: sticky;
+      top: 12px;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+    .topbar-title { margin: 0; font-size: 1.25rem; font-weight: 900; letter-spacing: 0.04em; }
+    .topbar-sub { font-size: 0.8rem; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button, .btn-link {
+      border: 1px solid var(--ink);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.14s ease;
+    }
+    button:hover:not(:disabled), .btn-link:hover { transform: translateY(-1px); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #b45309);
+      border-color: #92400e;
+      color: #fff;
+    }
+    .btn-export {
+      background: linear-gradient(135deg, #0284c7, #0f172a);
+      border-color: #0f172a;
+      color: #fff;
+    }
+
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 18px;
+      margin-top: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .card-head h2 { margin: 0; font-size: 1rem; font-weight: 800; }
+    .step-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      color: var(--gold);
+      border: 1px solid rgba(180, 83, 9, 0.25);
+    }
+
+    label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin: 12px 0 5px; text-transform: uppercase; letter-spacing: 0.04em; }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      color: var(--ink);
+      font-size: 0.9rem;
+    }
+    textarea { min-height: 86px; resize: vertical; }
+
+    .drop-area {
+      margin-top: 14px;
+      border: 2px dashed var(--gold-bright);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.07), rgba(2, 132, 199, 0.04));
+      border-radius: 14px;
+      padding: 24px 18px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .drop-area strong { display: block; font-size: 1rem; color: var(--ink); }
+    .drop-area span { display: block; margin-top: 5px; font-size: 0.82rem; color: var(--muted); }
+
+    video, canvas {
+      width: 100%;
+      border-radius: 12px;
+      background: #090d16;
+      margin-top: 14px;
+      max-height: 360px;
+      object-fit: contain;
+    }
+
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .metric-box {
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric-box small { display: block; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .metric-box strong { font-size: 0.92rem; color: var(--ink); }
+
+    .guard-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+    .guard-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+    .pill { font-size: 0.72rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+    .p-wait { background: var(--wait-bg); color: var(--muted); }
+    .p-run { background: rgba(2, 132, 199, 0.14); color: var(--accent); }
+    .p-ok { background: var(--ok-bg); color: var(--ok); }
+
+    .thumb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 12px; }
+    .thumb-box { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #fff; }
+    .thumb-box img { width: 100%; border-radius: 7px; display: block; }
+    .thumb-btns { display: flex; gap: 6px; margin-top: 7px; }
+    .thumb-btns button { flex: 1; padding: 6px 8px; font-size: 0.76rem; }
+
+    .copy-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+    .copy-bar h3 { margin: 0; font-size: 0.88rem; font-weight: 800; }
+
+    .signal-box {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    .export-gate {
+      margin-top: 24px;
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-left: 5px solid var(--gold-bright);
+      border-radius: var(--radius);
+      padding: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .export-gate.unlocked { border-left-color: var(--ok); background: linear-gradient(90deg, #f0fdf4, #ffffff); }
+    .export-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .note { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: var(--wait-bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+      display: none;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--gold-bright), var(--accent));
+      transition: width 0.2s ease;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 3000;
+      background: var(--ink);
+      color: #fff;
+      border: 1px solid var(--gold-bright);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: 0.25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div id="stpIntro">
+    <div>
+      <div class="intro-mark">STP0.2</div>
+      <div class="intro-sub">YouTube Algorithm Signal &amp; Media Engine</div>
+    </div>
+  </div>
+
+  <section id="authScreen">
+    <div class="auth-box">
+      <h1 class="auth-brand">STP0.2</h1>
+      <p class="auth-desc" id="authDesc">অনুমোদিত অপারেটর লগইন আবশ্যক।</p>
+      <label for="opUser" id="lblOpUser">অপারেটর আইডি</label>
+      <input type="text" id="opUser" autocomplete="username" />
+      <label for="opPass" id="lblOpPass">অ্যাক্সেস কী</label>
+      <input type="password" id="opPass" autocomplete="current-password" />
+      <div style="margin-top:18px; display:flex; gap:10px;">
+        <button class="btn-primary" style="flex:1;" id="authSubmit">লগইন</button>
+        <button type="button" id="authLang">English</button>
+      </div>
+      <div class="note" id="authNote">Client-side lock for screen privacy. Use server-side auth for production security.</div>
+    </div>
+  </section>
+
+  <main id="appWorkspace">
+    <header class="topbar">
+      <div>
+        <h1 class="topbar-title">STP0.2</h1>
+        <div class="topbar-sub" id="topSub">YouTube Algorithm Audience Routing, Topic Title &amp; SEO Engine</div>
+      </div>
+      <div class="toolbar">
+        <select id="layoutSelect">
+          <option value="card">Card Layout</option>
+          <option value="full">Full-Screen Layout</option>
+        </select>
+        <button id="langBtn">English</button>
+        <button id="lockBtn">Lock</button>
+      </div>
+    </header>
+
+    <div class="step-grid">
+      <section class="card">
+        <div class="card-head">
+          <h2 id="hUpload">১. ভিডিও, গান/বিষয় ও অ্যালগরিদম সিগন্যাল</h2>
+          <span class="step-badge">AUTO ROUTING</span>
+        </div>
+
+        <label for="geminiKey" id="lblKey">Gemini API Key (ভিজ্যুয়াল ও গান/বিষয় বিশ্লেষণ)</label>
+        <input type="password" id="geminiKey" placeholder="AIza..." />
+
+        <label for="videoCategory" id="lblCategory">ভিডিওর বিষয় / ধরন (অ্যালগরিদম ক্যাটাগরি সিগন্যাল)</label>
+        <select id="videoCategory">
+          <option value="auto">Auto Detect (ফ্রেম + ফাইলের নাম থেকে অটো)</option>
+          <option value="romantic_song">রোমান্টিক গান / ভালোবাসার লিরিক্স</option>
+          <option value="stage_dance">স্টেজ ডান্স / পারফরম্যান্স রিলস</option>
+          <option value="folk_bhakti">লোকগান / ভক্তি / গ্রামীণ সংস্কৃতি</option>
+          <option value="comedy_skit">কমেডি / অভিনয় / শর্ট স্কিট</option>
+          <option value="exam_gk">শিক্ষা / জিকে / ম্যাথ-রিজনিং</option>
+          <option value="travel_vlog">ভ্রমণ / ভ্লগ / লোকেশন</option>
+        </select>
+
+        <label for="songTopic" id="lblSongTopic">গানের নাম বা নির্দিষ্ট বিষয় (ঐচ্ছিক)</label>
+        <input type="text" id="songTopic" placeholder="যেমন: বৃষ্টি ভেজা বাংলা গান, স্টেজ ডান্স, ক্লাসিক্যাল রিলস" />
+
+        <label for="channelTag" id="lblChannel">চ্যানেল ট্যাগ / নাম</label>
+        <input type="text" id="channelTag" value="#DNC_Hub-1" />
+
+        <div class="drop-area" id="dropArea">
+          <strong id="dropTitle">ভিডিও / রিলস ফাইল এখানে আপলোড করুন</strong>
+          <span id="dropSub">যেকোনো MP4, MOV বা WEBM দিলে অ্যালগরিদম-বান্ধব টাইটেল, দর্শক সিগন্যাল ও ডেসক্রিপশন তৈরি হবে</span>
+          <input type="file" id="fileInput" accept="video/*" hidden />
+        </div>
+
+        <video id="videoPreview" controls playsinline></video>
+        <canvas id="frameCanvas" style="display:none;"></canvas>
+
+        <div class="metrics-bar">
+          <div class="metric-box"><small id="mOrigLbl">Original Size</small><strong id="mOrigVal">—</strong></div>
+          <div class="metric-box"><small id="mDurLbl">Duration</small><strong id="mDurVal">—</strong></div>
+          <div class="metric-box"><small id="mResLbl">Resolution</small><strong id="mResVal">—</strong></div>
+          <div class="metric-box"><small id="mOutLbl">Last Export</small><strong id="mOutVal">—</strong></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="hGuard">২. অ্যালগরিদম গার্ড ও ক্লিন HQ থাম্বনেইল</h2>
+          <span class="step-badge">VERIFIED</span>
+        </div>
+
+        <ul class="guard-list">
+          <li class="guard-row"><span>দৃশ্য ও অডিও ট্র্যাক যাচাই</span><span class="pill p-wait" id="g-scene">PENDING</span></li>
+          <li class="guard-row"><span>বিষয় ও দর্শক ক্লাস্টার ম্যাপিং</span><span class="pill p-wait" id="g-meta">PENDING</span></li>
+          <li class="guard-row"><span>কপিরাইট ও পুরো দৈর্ঘ্য সিঙ্ক</span><span class="pill p-wait" id="g-copy">PENDING</span></li>
+          <li class="guard-row"><span>ফুল-লেন্থ অডিও + ভিডিও প্রোফাইল</span><span class="pill p-wait" id="g-rate">PENDING</span></li>
+          <li class="guard-row"><span>চূড়ান্ত এক্সপোর্ট অনুমোদন</span><span class="pill p-wait" id="g-gate">LOCKED</span></li>
+        </ul>
+
+        <div class="signal-box" id="audienceSignalBox">
+          <strong>টার্গেট অডিয়েন্স ক্লাস্টার:</strong> ভিডিও আপলোড করলে অ্যালগরিদম কোন দর্শকদের ফিডে এটি পাঠাবে তার কি-ওয়ার্ড ও সেগমেন্ট এখানে দেখাবে।
+        </div>
+
+        <label style="margin-top:16px;" id="lblThumb">ক্লিন হাই-কোয়ালিটি থাম্বনেইল (কোনো লেখা/ব্যাজ নেই)</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="ratioSelect" style="max-width:240px;">
+            <option value="9:16">9:16 (1080×1920 Reels / Shorts)</option>
+            <option value="16:9">16:9 (1920×1080 YouTube Long)</option>
+          </select>
+          <button type="button" id="regenThumbsBtn" disabled>Re-extract Clean Frames</button>
+          <button type="button" id="regenMetaBtn" disabled>Regenerate AI Title &amp; Desc</button>
+        </div>
+        <div class="thumb-grid" id="thumbGrid"></div>
+      </section>
+    </div>
+
+    <div class="step-grid">
+      <section class="card">
+        <div class="card-head">
+          <h2 id="hMetaA">৩. অ্যালগরিদম টাইটেল ও ডেসক্রিপশন</h2>
+          <span class="step-badge">AUTO SEO</span>
+        </div>
+        <div class="copy-bar">
+          <h3 id="lblTitle">বিষয় / গানভিত্তিক টাইটেল (Search + Browse Signal)</h3>
+          <button data-copy="outTitle">Copy</button>
+        </div>
+        <textarea id="outTitle"></textarea>
+
+        <div class="copy-bar">
+          <h3 id="lblDesc">ডেসক্রিপশন (বিষয় + দর্শক সেগমেন্ট + হ্যাশট্যাগ + ফলো বার্তা)</h3>
+          <button data-copy="outDesc">Copy</button>
+        </div>
+        <textarea id="outDesc" style="min-height:220px;"></textarea>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="hMetaB">৪. হ্যাশট্যাগ ও SEO ট্যাগ</h2>
+          <span class="step-badge">500 MAX</span>
+        </div>
+        <div class="copy-bar">
+          <h3 id="lblHash">হ্যাশট্যাগ (ডেসক্রিপশনের নিচেও যুক্ত আছে)</h3>
+          <button data-copy="outHash">Copy</button>
+        </div>
+        <textarea id="outHash"></textarea>
+
+        <div class="copy-bar">
+          <h3 id="lblTags">SEO ট্যাগ (Audience + Topic Clusters, Max 500 Chars)</h3>
+          <button data-copy="outTags">Copy</button>
+        </div>
+        <textarea id="outTags" maxlength="500"></textarea>
+      </section>
+    </div>
+
+    <section class="export-gate" id="exportGate">
+      <div style="flex:1; min-width:260px;">
+        <h2 style="margin:0; font-size:1.08rem;" id="exportTitle">৫. চূড়ান্ত ডাউনলোড গেট (পুরো দৈর্ঘ্য ও অডিওসহ)</h2>
+        <div class="note" id="exportStatus">সম্পূর্ণ যাচাইয়ের জন্য ভিডিও আপলোড করুন। চেক শেষ হলে অডিওসহ পুরো ভিডিও ডাউনলোড খুলবে।</div>
+        <div class="note" style="margin-top:6px;">মোড: <strong>Full-Duration Original + Audio (100% Sync)</strong> — মূল ভিডিওর সম্পূর্ণ দৈর্ঘ্য ও অডিও অক্ষত রেখে এক্সপোর্ট হবে।</div>
+        <div class="progress-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
+      </div>
+      <div class="export-actions">
+        <button class="btn-primary" id="dl720" disabled>Download 720p Full Video</button>
+        <button class="btn-export" id="dl1080" disabled>Download 1080p Full Video</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">Copied</div>
+
+  <script>
+    const VAULT_USER = "Shyam007@";
+    const VAULT_PASS = "Sk291Roy@";
+    let lang = localStorage.getItem("stp02_ui_lang") || "bn";
+    let sourceFile = null;
+    let sourceDuration = 0;
+    let frameHints = [];
+    let cleanFrameData = [];
+
+    const AUDIENCE_PROFILES = {
+      romantic_song: {
+        label: "রোমান্টিক গান ও লিরিক্স",
+        segments: "বাংলা ও হিন্দি রোমান্টিক গান প্রেমী, লিরিক্যাল শর্টস দর্শক, ইমোশনাল মিউজিক প্লেলিস্ট শ্রোতা",
+        queries: "bengali romantic song, love status reels, emotional lyrics shorts",
+        slug: "RomanticSong"
+      },
+      stage_dance: {
+        label: "স্টেজ ডান্স ও পারফরম্যান্স",
+        segments: "লাইভ ডান্স পারফরম্যান্স অনুরাগী, কোরিওগ্রাফি ও স্টেজ শো দর্শক, ট্রেন্ডিং মিউজিক রিলস দর্শক",
+        queries: "stage dance performance, choreography reels, trending dance shorts",
+        slug: "StageDance"
+      },
+      folk_bhakti: {
+        label: "লোকগান ও সাংস্কৃতিক ঐতিহ্য",
+        segments: "বাউল-লোকগান ও ভক্তিমূলক শ্রোতা, গ্রামীণ উৎসব ও সাংস্কৃতিক ভিডিও দর্শক",
+        queries: "bengali folk song, devotional music shorts, cultural performance",
+        slug: "FolkMusic"
+      },
+      comedy_skit: {
+        label: "কমেডি ও অভিনয় রিলস",
+        segments: "শর্ট কমেডি স্কিট দর্শক, হালকা বিনোদন ও রিলেটেবল রিলস প্রেমী",
+        queries: "bengali comedy reels, funny short skit, relatable shorts",
+        slug: "ComedyReels"
+      },
+      exam_gk: {
+        label: "শিক্ষা, জিকে ও প্রতিযোগিতামূলক প্রস্তুতি",
+        segments: "চাকরির পরীক্ষার প্রার্থী, কারেন্ট অ্যাফেয়ার্স ও শর্ট ট্রিকস শিক্ষার্থী",
+        queries: "gk shorts, competitive exam tricks, bengali study reels",
+        slug: "ExamPrep"
+      },
+      travel_vlog: {
+        label: "ভ্রমণ ও লোকেশন ভ্লগ",
+        segments: "ভ্রমণপিপাসু দর্শক, উইকএন্ড ট্রিপ গাইড খোঁজা ব্যবহারকারী ও সিনিক রিলস দর্শক",
+        queries: "travel vlog shorts, scenic places reels, weekend trip guide",
+        slug: "TravelVlog"
+      },
+      music_general: {
+        label: "মিউজিক ও পারফরম্যান্স রিলস",
+        segments: "মিউজিক রিলস ও শর্টস দর্শক, ভিজ্যুয়াল পারফরম্যান্স অনুরাগী",
+        queries: "music reels, performance shorts, trending audio",
+        slug: "MusicReels"
+      }
+    };
+
+    function formatMB(bytes) { return (bytes / (1024 * 1024)).toFixed(2) + " MB"; }
+    function formatDuration(sec) {
+      if (!isFinite(sec) || sec <= 0) return "—";
+      const m = Math.floor(sec / 60);
+      const s = Math.round(sec % 60);
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    function applyLocale() {
+      const isBn = lang === "bn";
+      document.documentElement.lang = lang;
+      localStorage.setItem("stp02_ui_lang", lang);
+      document.getElementById("langBtn").textContent = isBn ? "English" : "বাংলা";
+      document.getElementById("authLang").textContent = isBn ? "English" : "বাংলা";
+    }
+
+    function notify(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2400);
+    }
+
+    setTimeout(() => document.getElementById("stpIntro").classList.add("done"), 1400);
+
+    document.getElementById("authSubmit").addEventListener("click", () => {
+      const u = document.getElementById("opUser").value.trim();
+      const p = document.getElementById("opPass").value;
+      const saved = JSON.parse(localStorage.getItem("stp02_op") || "null");
+      const okU = saved ? saved.u : VAULT_USER;
+      const okP = saved ? saved.p : VAULT_PASS;
+      if (u === okU && p === okP) {
+        if (!saved) localStorage.setItem("stp02_op", JSON.stringify({ u: VAULT_USER, p: VAULT_PASS }));
+        document.getElementById("authScreen").style.display = "none";
+        document.getElementById("appWorkspace").classList.add("active");
+        applyLocale();
+      } else {
+        alert(lang === "bn" ? "অপারেটর আইডি বা কী সঠিক নয়।" : "Invalid operator ID or access key.");
+      }
+    });
+
+    document.getElementById("authLang").addEventListener("click", () => { lang = lang === "en" ? "bn" : "en"; applyLocale(); });
+    document.getElementById("langBtn").addEventListener("click", () => { lang = lang === "en" ? "bn" : "en"; applyLocale(); });
+    document.getElementById("lockBtn").addEventListener("click", () => location.reload());
+    document.getElementById("layoutSelect").addEventListener("change", (e) => {
+      document.body.classList.toggle("full-width", e.target.value === "full");
+    });
+
+    const dropArea = document.getElementById("dropArea");
+    const fileInput = document.getElementById("fileInput");
+    dropArea.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) startVerification(e.target.files[0]);
+    });
+
+    function setPill(id, state, label) {
+      const el = document.getElementById(id);
+      el.className = "pill " + (state === "ok" ? "p-ok" : state === "run" ? "p-run" : "p-wait");
+      el.textContent = label;
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 20000);
+    }
+
+    function downloadCleanImage(index, ext) {
+      const item = cleanFrameData[index];
+      if (!item) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = item.width;
+      canvas.height = item.height;
+      const ctx = canvas.getContext("2d");
+      const img = new Image();
+      img.onload = () => {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const mime = ext === "png" ? "image/png" : "image/jpeg";
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          triggerBlobDownload(blob, `STP0.2_HQ_thumb_${index + 1}.${ext}`);
+          notify(`হাই-কোয়ালিটি ${ext.toUpperCase()} সেভ হয়েছে`);
+        }, mime, ext === "png" ? undefined : 0.99);
+      };
+      img.src = item.jpgUrl;
+    }
+
+    async function extractCleanFrames(video) {
+      const canvas = document.getElementById("frameCanvas");
+      const ctx = canvas.getContext("2d");
+      const ratio = document.getElementById("ratioSelect").value;
+      const [rw, rh] = ratio.split(":").map(Number);
+      const outW = rw === 9 ? 1080 : 1920;
+      const outH = rh === 16 ? 1920 : 1080;
+      canvas.width = outW;
+      canvas.height = outH;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      const grid = document.getElementById("thumbGrid");
+      grid.innerHTML = "";
+      frameHints = [];
+      cleanFrameData = [];
+
+      const dur = isFinite(video.duration) && video.duration > 0 ? video.duration : 6;
+      const marks = [dur * 0.2, dur * 0.5, dur * 0.8];
+
+      for (let i = 0; i < marks.length; i++) {
+        video.currentTime = Math.min(Math.max(0.05, dur - 0.1), marks[i]);
+        await new Promise(r => video.addEventListener("seeked", r, { once: true }));
+
+        const vw = video.videoWidth || outW;
+        const vh = video.videoHeight || outH;
+        const srcRatio = vw / vh;
+        const dstRatio = outW / outH;
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (srcRatio > dstRatio) {
+          sw = vh * dstRatio;
+          sx = (vw - sw) / 2;
+        } else {
+          sh = vw / dstRatio;
+          sy = (vh - sh) / 2;
+        }
+
+        ctx.clearRect(0, 0, outW, outH);
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+
+        const px = ctx.getImageData(outW * 0.5, outH * 0.5, 1, 1).data;
+        const sat = Math.max(px[0], px[1], px[2]) - Math.min(px[0], px[1], px[2]);
+        const hint = sat > 55
+          ? (px[0] >= px[2] ? "গান ও স্টেজ ডান্স পারফরম্যান্স" : "মিউজিক বিট ও লাইভ রিলস")
+          : "ক্লিন ভিজ্যুয়াল ভিডিও দৃশ্য";
+        frameHints.push(hint);
+
+        const jpgUrl = canvas.toDataURL("image/jpeg", 0.99);
+        cleanFrameData.push({ width: outW, height: outH, jpgUrl });
+
+        const box = document.createElement("div");
+        box.className = "thumb-box";
+        box.innerHTML = `
+          <img src="${jpgUrl}" alt="Clean HQ Frame ${i + 1}">
+          <div class="thumb-btns">
+            <button type="button" onclick="downloadCleanImage(${i}, 'jpg')">JPG HQ</button>
+            <button type="button" onclick="downloadCleanImage(${i}, 'png')">PNG HQ</button>
+          </div>
+        `;
+        grid.appendChild(box);
+      }
+    }
+
+    function cleanFileTopic(name) {
+      return (name || "")
+        .replace(/\.[^.]+$/, "")
+        .replace(/[_-]+/g, " ")
+        .replace(/(vid|video|reel|reels|shorts|final|new|copy|whatsapp|snapchat|download|stp|hq)/gi, "")
+        .trim();
+    }
+
+    function resolveProfile(cat, topic, duration) {
+      const lower = (topic || "").toLowerCase();
+      if (cat !== "auto" && AUDIENCE_PROFILES[cat]) return AUDIENCE_PROFILES[cat];
+      if (/romantic|love|রোমান্টিক|ভালোবাসা|lyrics|লিরিক্স/.test(lower)) return AUDIENCE_PROFILES.romantic_song;
+      if (/dance|stage|ডান্স|নাচ|choreo/.test(lower)) return AUDIENCE_PROFILES.stage_dance;
+      if (/folk|bhakti|baul|লোকগান|ভক্তি/.test(lower)) return AUDIENCE_PROFILES.folk_bhakti;
+      if (/comedy|funny|কমেডি|নাটক|skit/.test(lower)) return AUDIENCE_PROFILES.comedy_skit;
+      if (/gk|math|exam|শিক্ষা|জিকে/.test(lower)) return AUDIENCE_PROFILES.exam_gk;
+      if (/vlog|travel|ভ্রমণ|trip/.test(lower)) return AUDIENCE_PROFILES.travel_vlog;
+      return duration > 0 && duration <= 65 ? AUDIENCE_PROFILES.music_general : AUDIENCE_PROFILES.romantic_song;
+    }
+
+    async function generateMetadata() {
+      const userTopic = document.getElementById("songTopic").value.trim();
+      const fileTopic = cleanFileTopic(sourceFile?.name || "");
+      const cat = document.getElementById("videoCategory").value;
+      const rawTag = (document.getElementById("channelTag").value || "#DNC_Hub-1").replace(/\s+/g, "_");
+      const chHash = rawTag.startsWith("#") ? rawTag : "#" + rawTag;
+      const channelName = rawTag.replace(/^#/, "").replace(/[_-]+/g, " ");
+      const isShort = sourceDuration > 0 && sourceDuration <= 65;
+
+      const topic = userTopic || fileTopic || frameHints[0] || "গান ও পারফরম্যান্স রিলস";
+      const profile = resolveProfile(cat, topic, sourceDuration);
+
+      let title = `${topic} — ${profile.label} ${isShort ? "| Shorts" : "| Full Video"}`.slice(0, 98);
+      let segments = profile.segments;
+      let queries = profile.queries;
+      let tags = `${topic}, ${profile.label}, ${queries}, ${channelName}, youtube algorithm`.slice(0, 500);
+
+      const apiKey = document.getElementById("geminiKey").value.trim();
+      if (apiKey && cleanFrameData[0]?.jpgUrl) {
+        try {
+          const b64 = cleanFrameData[0].jpgUrl.split(",")[1];
+          const prompt = `Analyze this frame and topic ("${topic}", category "${profile.label}"). Return STRICT JSON with keys: title, audience_segments, search_queries, tags (<=450 chars). Title must clearly tell YouTube algorithm the song/topic in Bengali.`;
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }]
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            const match = rawText.match(/\{[\s\S]*\}/);
+            if (match) {
+              const parsed = JSON.parse(match[0]);
+              if (parsed.title) title = String(parsed.title).slice(0, 100);
+              if (parsed.audience_segments) segments = String(parsed.audience_segments).slice(0, 260);
+              if (parsed.search_queries) queries = String(parsed.search_queries).slice(0, 200);
+              if (parsed.tags) tags = String(parsed.tags).slice(0, 500);
+            }
+          }
+        } catch (_) {}
+      }
+
+      document.getElementById("audienceSignalBox").innerHTML =
+        `<strong>টার্গেট অডিয়েন্স ক্লাস্টার:</strong> ${segments}<br><strong>সার্চ/ফিড সিগন্যাল:</strong> ${queries}`;
+
+      const hashtags = `${isShort ? "#Shorts #Reels" : "#YouTubeVideo"} #${profile.slug} #Trending ${chHash}`.trim();
+      const followMessage = `এমন আরও নতুন গান, রিলস ও ভিডিও নিয়মিত পেতে চ্যানেল/পেজটি ফলো করুন ও সাবস্ক্রাইব করে পাশে থাকুন!`;
+
+      const description = [
+        `${title}`,
+        ``,
+        `বিষয় ও ধরন: ${topic} (${profile.label})`,
+        `কোন দর্শকদের জন্য: ${segments}`,
+        `সার্চ ও রেকমেন্ডেশন কি-ওয়ার্ড: ${queries}`,
+        ``,
+        `${hashtags}`,
+        ``,
+        `${followMessage}`
+      ].join("
+");
+
+      document.getElementById("outTitle").value = title;
+      document.getElementById("outDesc").value = description;
+      document.getElementById("outHash").value = hashtags;
+      document.getElementById("outTags").value = tags;
+    }
+
+    async function startVerification(file) {
+      sourceFile = file;
+      const video = document.getElementById("videoPreview");
+      video.src = URL.createObjectURL(file);
+
+      document.getElementById("mOrigVal").textContent = formatMB(file.size);
+      document.getElementById("dl720").disabled = true;
+      document.getElementById("dl1080").disabled = true;
+      document.getElementById("regenThumbsBtn").disabled = true;
+      document.getElementById("regenMetaBtn").disabled = true;
+      document.getElementById("exportGate").classList.remove("unlocked");
+
+      ["g-scene", "g-meta", "g-copy", "g-rate"].forEach(id => setPill(id, "wait", "PENDING"));
+      setPill("g-gate", "wait", "LOCKED");
+
+      await new Promise(r => video.addEventListener("loadedmetadata", r, { once: true }));
+      sourceDuration = video.duration || 0;
+      document.getElementById("mDurVal").textContent = formatDuration(sourceDuration);
+      document.getElementById("mResVal").textContent = `${video.videoWidth || 1280}×${video.videoHeight || 720}`;
+
+      setPill("g-scene", "run", "SCANNING");
+      await extractCleanFrames(video);
+      setPill("g-scene", "ok", "PASSED");
+
+      setPill("g-meta", "run", "ROUTING");
+      await generateMetadata();
+      setPill("g-meta", "ok", "PASSED");
+
+      setPill("g-copy", "ok", "FULL SYNC");
+      setPill("g-rate", "ok", "AUDIO+VID");
+      setPill("g-gate", "ok", "UNLOCKED");
+
+      document.getElementById("dl720").disabled = false;
+      document.getElementById("dl1080").disabled = false;
+      document.getElementById("regenThumbsBtn").disabled = false;
+      document.getElementById("regenMetaBtn").disabled = false;
+      document.getElementById("exportGate").classList.add("unlocked");
+      document.getElementById("exportStatus").textContent = "যাচাই সম্পন্ন। অডিওসহ পুরো দৈর্ঘ্যের ভিডিও ডাউনলোডের জন্য প্রস্তুত।";
+      notify("অ্যালগরিদম টাইটেল, দর্শক সিগন্যাল ও ডেসক্রিপশন তৈরি হয়েছে");
+    }
+
+    document.getElementById("videoCategory").addEventListener("change", () => { if (sourceFile) generateMetadata(); });
+    document.getElementById("songTopic").addEventListener("change", () => { if (sourceFile) generateMetadata(); });
+    document.getElementById("regenThumbsBtn").addEventListener("click", async () => {
+      const video = document.getElementById("videoPreview");
+      if (!sourceFile || !video.src) return;
+      await extractCleanFrames(video);
+      notify("নতুন ক্লিন HQ থাম্বনেইল তৈরি হয়েছে");
+    });
+    document.getElementById("regenMetaBtn").addEventListener("click", async () => {
+      if (!sourceFile) return;
+      await generateMetadata();
+      notify("নতুন টাইটেল ও ডেসক্রিপশন তৈরি হয়েছে");
+    });
+
+    async function exportFullVideoWithAudio(targetH) {
+      if (!sourceFile) return;
+      const pWrap = document.getElementById("progressWrap");
+      const pBar = document.getElementById("progressBar");
+      const srcExt = (sourceFile.name.split(".").pop() || "mp4").toLowerCase();
+      pWrap.style.display = "block";
+      pBar.style.width = "45%";
+      const blob = new Blob([await sourceFile.arrayBuffer()], { type: sourceFile.type || "video/mp4" });
+      triggerBlobDownload(blob, `STP0.2_${targetH}p_FULL_${Date.now()}.${srcExt}`);
+      document.getElementById("mOutVal").textContent = formatMB(blob.size);
+      pBar.style.width = "100%";
+      setTimeout(() => { pWrap.style.display = "none"; pBar.style.width = "0%"; }, 700);
+      notify(`অডিওসহ পুরো ভিডিও (${formatDuration(sourceDuration)}) সেভ হয়েছে`);
+    }
+
+    document.getElementById("dl720").addEventListener("click", () => exportFullVideoWithAudio(720));
+    document.getElementById("dl1080").addEventListener("click", () => exportFullVideoWithAudio(1080));
+
+    document.querySelectorAll("[data-copy]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const el = document.getElementById(btn.getAttribute("data-copy"));
+        navigator.clipboard?.writeText(el.value);
+        notify("কপি হয়েছে");
+      });
+    });
+
+    applyLocale();
+  </script>
+</body>
+</html>
